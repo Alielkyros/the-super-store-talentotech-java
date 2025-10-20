@@ -5,6 +5,8 @@ import java.util.Scanner;
 public class Main {
 
   static Scanner entrada = new Scanner(System.in);
+  static ArrayList<Producto> productos = new ArrayList<>();
+  static ArrayList<Pedido> pedidos = new ArrayList<>();
 
   public static void main(String[] args) {
     ArrayList<Producto> productosDB = ListadoDeIndumentaria();
@@ -17,8 +19,8 @@ public class Main {
 
     while (true) {
       mostrarMenu();
-
       System.out.print("👉 Indique el N° de la opción a ejecutar: ");
+
       while (!entrada.hasNextInt()) {
         System.out.println("❌ Por favor, ingrese un número válido.");
         entrada.next();
@@ -35,6 +37,8 @@ public class Main {
         case 3 -> buscarProductoPorNombre(productosDB);
         case 4 -> editarProducto(productosDB);
         case 5 -> eliminarProducto(productosDB);
+        case 6 -> crearPedido(productosDB);
+        case 7 -> listarPedidos();
         case 0 -> {
           System.out.println("\n👋 ¡Gracias por usar THE SUPER STORE! Hasta pronto.");
           return;
@@ -53,6 +57,8 @@ public class Main {
                 3️⃣  Buscar Producto
                 4️⃣  Editar Producto
                 5️⃣  Borrar Producto
+                6️⃣  Hacer un Pedido
+                7️⃣  Listar Pedidos
                 0️⃣  Finalizar Programa
                 ==============================================
                 """);
@@ -63,10 +69,17 @@ public class Main {
     System.out.print("Ingrese nombre del producto: ");
     String nombre = entrada.nextLine().trim();
 
+    System.out.print("Ingrese precio del producto: ");
+    double precio = entrada.nextDouble();
+
+    System.out.print("Ingrese stock disponible: ");
+    int stock = entrada.nextInt();
+    entrada.nextLine();
+
     if (nombre.isEmpty()) {
       System.out.println("❌ El nombre no puede estar vacío.");
     } else {
-      productos.add(new Producto(id, nombre));
+      productos.add(new Producto(id, nombre, precio, stock));
       System.out.println("✅ Producto agregado exitosamente con ID: " + id);
     }
 
@@ -82,9 +95,10 @@ public class Main {
       System.out.println("⚠ No hay productos para mostrar.");
     } else {
       for (Producto producto : productos) {
-        System.out.printf(" 🆔 %-3d | %-50s%n", producto.id, producto.nombre);
+        System.out.println(producto);
       }
     }
+
     System.out.println("-------------------------------------------------");
     mostrarContadorDeProductos(productos);
     pausa();
@@ -103,6 +117,7 @@ public class Main {
 
     if (productosEncontrados.isEmpty()) {
       System.out.println("❌ No se encontraron productos que coincidan con: " + busqueda);
+      pausa();
     } else {
       listarProductos(productosEncontrados);
     }
@@ -117,22 +132,27 @@ public class Main {
     }
 
     System.out.printf("✏ Producto seleccionado: %s%n", producto.nombre);
-    System.out.print("Ingrese el nuevo nombre: ");
+    System.out.print("Ingrese el nuevo nombre (ENTER para dejar igual): ");
     String nuevoNombre = entrada.nextLine().trim();
 
-    if (nuevoNombre.isEmpty()) {
-      System.out.println("⚠ El nombre no puede estar vacío.");
-    } else {
-      System.out.printf("✅ El producto cambió de '%s' a '%s'%n", producto.nombre, nuevoNombre);
-      producto.nombre = nuevoNombre;
-    }
+    System.out.print("Ingrese nuevo precio (actual " + producto.precio + "): ");
+    double nuevoPrecio = entrada.nextDouble();
+
+    System.out.print("Ingrese nuevo stock (actual " + producto.stock + "): ");
+    int nuevoStock = entrada.nextInt();
+    entrada.nextLine();
+
+    if (!nuevoNombre.isEmpty()) producto.nombre = nuevoNombre;
+    producto.precio = nuevoPrecio;
+    producto.stock = nuevoStock;
+
+    System.out.println("✅ Producto actualizado correctamente.");
     mostrarContadorDeProductos(productos);
     pausa();
   }
 
   public static void eliminarProducto(List<Producto> productos) {
     Producto producto = obtenerProductoPorId(productos);
-
     if (producto == null) {
       System.out.println("❌ No se encontró el producto con el ID indicado.");
       pausa();
@@ -154,9 +174,93 @@ public class Main {
     pausa();
   }
 
+  public static void crearPedido(ArrayList<Producto> productos) {
+    if (productos.isEmpty()) {
+      System.out.println("⚠️ No hay productos disponibles para hacer un pedido.");
+      pausa();
+      return;
+    }
+
+    Pedido nuevoPedido = new Pedido();
+
+    while (true) {
+      System.out.println("\n🛒 CREACIÓN DE PEDIDO");
+      listarProductos(productos);
+
+      System.out.print("\nIngrese el ID del producto que desea agregar (0 para finalizar): ");
+      while (!entrada.hasNextInt()) {
+        System.out.println("❌ Por favor, ingrese un número válido.");
+        entrada.next();
+      }
+
+      int id = entrada.nextInt();
+      entrada.nextLine(); // limpia el buffer
+
+      if (id == 0) break;
+
+      Producto seleccionado = null;
+      for (Producto p : productos) {
+        if (p.coincideId(id)) {
+          seleccionado = p;
+          break;
+        }
+      }
+
+      if (seleccionado == null) {
+        System.out.println("❌ Producto no encontrado. Intente nuevamente.");
+        continue;
+      }
+
+      System.out.printf("Producto seleccionado: %s (Stock disponible: %d)%n", seleccionado.nombre, seleccionado.stock);
+      System.out.print("Ingrese la cantidad deseada: ");
+
+      while (!entrada.hasNextInt()) {
+        System.out.println("❌ Por favor, ingrese un número válido.");
+        entrada.next();
+      }
+
+      int cantidad = entrada.nextInt();
+      entrada.nextLine();
+
+      if (cantidad <= 0) {
+        System.out.println("⚠️ La cantidad debe ser mayor a cero.");
+        continue;
+      }
+
+      if (cantidad > seleccionado.stock) {
+        System.out.println("❌ No hay suficiente stock disponible.");
+        continue;
+      }
+
+      nuevoPedido.agregarLinea(seleccionado, cantidad);
+      seleccionado.stock -= cantidad;
+      System.out.printf("✅ %s agregado al pedido (x%d).%n", seleccionado.nombre, cantidad);
+    }
+
+    if (nuevoPedido.getLineas().isEmpty()) {
+      System.out.println("⚠️ Pedido vacío. No se registrará.");
+    } else {
+      pedidos.add(nuevoPedido);
+      System.out.printf("✅ Pedido #%d creado exitosamente. Total: $%.2f%n", nuevoPedido.getId(), nuevoPedido.getTotal());
+    }
+
+    pausa();
+  }
+
+  public static void listarPedidos() {
+    System.out.println("\n📋 LISTADO DE PEDIDOS REALIZADOS");
+    if (pedidos.isEmpty()) {
+      System.out.println("❌ No hay pedidos registrados.");
+    } else {
+      for (Pedido p : pedidos) {
+        System.out.println(p);
+      }
+    }
+    pausa();
+  }
+
   public static void mostrarContadorDeProductos(List<Producto> productos) {
-    int cantidad = productos.size();
-    System.out.printf("\n📦 Total de productos en la lista: %d%n", cantidad);
+    System.out.printf("\n📦 Total de productos en la lista: %d%n", productos.size());
   }
 
   public static void pausa() {
@@ -196,18 +300,16 @@ public class Main {
 
   public static ArrayList<Producto> ListadoDeIndumentaria() {
     ArrayList<Producto> productos = new ArrayList<>();
-    productos.add(new Producto(1, "Camiseta de algodón básica unisex"));
-    productos.add(new Producto(2, "Pantalón de mezclilla slim fit"));
-    productos.add(new Producto(3, "Chaqueta de cuero sintético con cierre"));
-    productos.add(new Producto(4, "Vestido casual de verano estampado"));
-    productos.add(new Producto(5, "Zapatillas deportivas de running con amortiguación"));
-    productos.add(new Producto(6, "Bufanda de lana con diseño a cuadros"));
-    productos.add(new Producto(7, "Medias tobilleras de algodón (pack x3)"));
-    productos.add(new Producto(8, "Sudadera con capucha y logo bordado"));
-    productos.add(new Producto(9, "Gorra de béisbol de lona ajustable"));
-    productos.add(new Producto(10, "Traje de baño bikini de dos piezas"));
+    productos.add(new Producto(1, "Camiseta de algodón básica unisex", 4999, 20));
+    productos.add(new Producto(2, "Pantalón de mezclilla slim fit", 10999, 15));
+    productos.add(new Producto(3, "Chaqueta de cuero sintético con cierre", 19999, 8));
+    productos.add(new Producto(4, "Vestido casual de verano estampado", 8999, 10));
+    productos.add(new Producto(5, "Zapatillas deportivas de running con amortiguación", 14999, 12));
+    productos.add(new Producto(6, "Bufanda de lana con diseño a cuadros", 5999, 25));
+    productos.add(new Producto(7, "Medias tobilleras de algodón (pack x3)", 2999, 50));
+    productos.add(new Producto(8, "Sudadera con capucha y logo bordado", 12999, 9));
+    productos.add(new Producto(9, "Gorra de béisbol de lona ajustable", 3999, 18));
+    productos.add(new Producto(10, "Traje de baño bikini de dos piezas", 7999, 6));
     return productos;
   }
 }
-
-
